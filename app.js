@@ -1,300 +1,56 @@
-// StudyDesk: a simple frontend student task manager.
-// Task and profile changes are saved in this browser, not to a server.
-
-const byId = (id) => document.getElementById(id);
-
-function readStorage(key, fallback) {
-    try {
-        return JSON.parse(localStorage.getItem('studydesk-' + key)) ?? fallback;
-    } catch {
-        return fallback;
-    }
-}
-
-function saveStorage(key, value) {
-    localStorage.setItem('studydesk-' + key, JSON.stringify(value));
-}
-
-function dateString(offset = 0) {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    return [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, '0'),
-        String(date.getDate()).padStart(2, '0')
-    ].join('-');
-}
-
-function displayDate(date) {
-    if (!date) return 'Not set';
-    return new Date(date + 'T12:00:00').toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-    });
-}
-
-const demoProfile = {
-    name: 'Demo Student',
-    email: 'student@studydesk.demo',
-    course: 'Computer Science',
-    year: '2nd year',
-    bio: 'Learning a little every day.'
+const paths={
+book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M8 7h8m-8 4h5"/>',
+dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+tasks:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 3h6v4H9zM8 12l2 2 4-4m-6 8h8"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>',
+logout:'<path d="M10 17l5-5-5-5M15 12H3m10-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
+calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+check:'<path d="m5 12 4 4L19 6"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+circlecheck:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+edit:'<path d="m14 5 5 5M4 20l5-1 11-11a2 2 0 0 0-5-5L4 14z"/>',
+trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
+close:'<path d="m6 6 12 12M6 18 18 6"/>',
+spark:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>'
 };
-
-const demoTasks = [
-    { id: 't1', title: 'Complete Java assignment', category: 'Programming', due: dateString(), priority: 'High', done: false },
-    { id: 't2', title: 'Review digital electronics notes', category: 'Revision', due: dateString(1), priority: 'Medium', done: false },
-    { id: 't3', title: 'Read chapter 4', category: 'Reading', due: dateString(2), priority: 'Low', done: false },
-    { id: 't4', title: 'Submit Python lab record', category: 'Assignment', due: dateString(-1), priority: 'Medium', done: true }
-];
-
-let profile = readStorage('profile', demoProfile);
-let tasks = readStorage('tasks', demoTasks);
-let signedIn = sessionStorage.getItem('studydesk-signed') === 'yes';
-let activePage = 'dashboard';
-let editingId = null;
-let deletingId = null;
-
-function showLogin() {
-    byId('login-page').hidden = false;
-    byId('workspace').hidden = true;
-    byId('navigation').hidden = true;
-    byId('login-error').hidden = true;
-    byId('login-form').reset();
+const icon=n=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[n]+'</svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const storage={read:(k,f)=>{try{return JSON.parse(localStorage.getItem('studydesk-'+k))??f}catch{return f}},write:(k,v)=>{try{localStorage.setItem('studydesk-'+k,JSON.stringify(v))}catch{}}};
+function day(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+const defaultProfile={name:'Demo Student',email:'student@studydesk.demo',course:'Computer Science',year:'2nd year',bio:'Learning a little every day.'};
+const seeds=[{id:'t1',title:'Complete Java assignment',category:'Programming',due:day(),priority:'High',done:false},{id:'t2',title:'Review digital electronics notes',category:'Revision',due:day(1),priority:'Medium',done:false},{id:'t3',title:'Read chapter 4',category:'Reading',due:day(2),priority:'Low',done:false},{id:'t4',title:'Submit Python lab record',category:'Assignment',due:day(-1),priority:'Medium',done:true}];
+let profile=storage.read('profile',defaultProfile),tasks=storage.read('tasks',seeds),signed=sessionStorage.getItem('studydesk-signed')==='yes',page='Dashboard',filter='All',query='',toastTimer;
+const root=document.querySelector('#root'),modal=document.querySelector('#task-modal'),deletion=document.querySelector('#delete-modal');
+const brand=()=>'<div class="brand"><span class="brandmark">'+icon('book')+'</span>StudyDesk</div>';
+const initials=()=>esc(profile.name.trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'S');
+const avatar=()=>'<span class="avatar" aria-hidden="true">'+initials()+'</span>';
+const prettyDate=value=>value?new Date(value+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}):'No due date';
+function notify(message){let t=document.querySelector('#toast');t.innerHTML=icon('circlecheck')+'<span>'+esc(message)+'</span>';t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2800)}
+function saveTasks(){storage.write('tasks',tasks)}
+function navItem(name,symbol){return '<button data-nav="'+name+'" class="'+(page===name?'active':'')+'" '+(page===name?'aria-current="page"':'')+'>'+icon(symbol)+'<span>'+name+'</span></button>'}
+function login(){
+root.innerHTML='<main class="screen"><section class="login-side">'+brand()+'<div class="maincopy"><div class="eyebrow">Your personal study space</div><h1>Make progress, one task at a time.</h1><p>Stay on top of assignments, organize your day and build better study habits.</p><div class="sample-card"><div class="sample-top"><span>Weekly progress</span><span>65%</span></div><div class="sample-progress"><span></span></div><div class="sample-row"><span class="sample-check">'+icon('check')+'</span>Finish your assignments</div><div class="sample-row"><span class="sample-check">'+icon('check')+'</span>Review your notes</div></div></div><div class="login-footer">Study smarter. Stress less.</div></section><section class="login-main"><form class="login-form" id="login-form">'+brand()+'<h2>Welcome back</h2><p class="muted">Sign in to your StudyDesk workspace.</p><div class="error hidden" id="login-error" role="alert"></div><div class="field"><label class="label" for="login-email">Email address</label><input class="control" id="login-email" type="email" placeholder="student@example.com" required autocomplete="off"></div><div class="field"><label class="label" for="login-password">Password</label><div class="password-wrap"><input class="control" id="login-password" type="password" placeholder="Enter demo password" required autocomplete="off"><button type="button" id="show-password">Show</button></div></div><button class="btn full" type="submit">Sign in</button><div class="demo-note"><strong>Try the demo account</strong><br>Email: <code>student@studydesk.demo</code><br>Password: <code>study123</code><br><button type="button" class="btn-text" id="demo-login" style="margin-top:8px">Use demo account</button></div><div class="login-help">This is a demo. Do not enter real account credentials.</div></form></section></main>';
+document.querySelector('#show-password').onclick=e=>{const input=document.querySelector('#login-password');const show=input.type==='password';input.type=show?'text':'password';e.currentTarget.textContent=show?'Hide':'Show'};
+document.querySelector('#demo-login').onclick=()=>{document.querySelector('#login-email').value='student@studydesk.demo';document.querySelector('#login-password').value='study123';enter()};
+document.querySelector('#login-form').onsubmit=e=>{e.preventDefault();if(document.querySelector('#login-email').value.trim().toLowerCase()==='student@studydesk.demo'&&document.querySelector('#login-password').value==='study123')enter();else{const el=document.querySelector('#login-error');el.textContent='Please use the demo email and password shown below.';el.classList.remove('hidden')}};
 }
-
-function signIn() {
-    signedIn = true;
-    sessionStorage.setItem('studydesk-signed', 'yes');
-    byId('login-page').hidden = true;
-    byId('workspace').hidden = false;
-    byId('navigation').hidden = false;
-    showPage('dashboard');
-}
-
-function signOut() {
-    signedIn = false;
-    sessionStorage.removeItem('studydesk-signed');
-    showLogin();
-}
-
-byId('login-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const email = byId('login-email').value.trim().toLowerCase();
-    const password = byId('login-password').value;
-    if (email === 'student@studydesk.demo' && password === 'study123') {
-        signIn();
-    } else {
-        byId('login-error').hidden = false;
-    }
-});
-byId('demo-login').addEventListener('click', signIn);
-byId('logout').addEventListener('click', signOut);
-byId('home-link').addEventListener('click', (event) => {
-    event.preventDefault();
-    if (signedIn) showPage('dashboard');
-});
-
-function showPage(page) {
-    activePage = page;
-    document.querySelectorAll('.page').forEach((section) => {
-        section.hidden = section.id !== page;
-    });
-    document.querySelectorAll('nav [data-page]').forEach((button) => {
-        button.classList.toggle('active', button.dataset.page === page);
-        if (button.dataset.page === page) button.setAttribute('aria-current', 'page');
-        else button.removeAttribute('aria-current');
-    });
-
-    if (page === 'dashboard') renderDashboard();
-    if (page === 'tasks') renderTasks();
-    if (page === 'profile') renderProfile();
-}
-
-document.querySelectorAll('[data-page]').forEach((button) => {
-    button.addEventListener('click', () => showPage(button.dataset.page));
-});
-
-// Dashboard
-function renderDashboard() {
-    const completed = tasks.filter((task) => task.done).length;
-    const percent = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
-    byId('welcome').textContent = 'Welcome, ' + profile.name + '.';
-    byId('today').textContent = displayDate(dateString());
-    byId('total-count').textContent = tasks.length;
-    byId('pending-count').textContent = tasks.length - completed;
-    byId('completed-count').textContent = completed;
-    byId('progress').value = percent;
-    byId('progress-percent').textContent = percent + '%';
-    byId('progress-text').textContent = completed + ' of ' + tasks.length + ' tasks completed';
-
-    const upcoming = tasks
-        .filter((task) => !task.done)
-        .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
-        .slice(0, 5);
-    const list = byId('upcoming-list');
-    list.replaceChildren();
-    if (!upcoming.length) showEmpty(list, 5, 'No upcoming tasks.');
-    upcoming.forEach((task) => {
-        const row = document.createElement('tr');
-        addCell(row, task.title);
-        addCell(row, task.category);
-        addCell(row, displayDate(task.due));
-        addCell(row, task.priority, 'priority-' + task.priority.toLowerCase());
-        const checkCell = row.insertCell();
-        checkCell.appendChild(makeCheckbox(task));
-        list.appendChild(row);
-    });
-}
-
-// Task Manager
-function addCell(row, value, className = '') {
-    const cell = row.insertCell();
-    cell.textContent = value;
-    if (className) cell.className = className;
-    return cell;
-}
-
-function showEmpty(list, columns, text) {
-    const row = document.createElement('tr');
-    const cell = addCell(row, text, 'empty-cell');
-    cell.colSpan = columns;
-    list.appendChild(row);
-}
-
-function makeCheckbox(task) {
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.checked = task.done;
-    checkbox.setAttribute('aria-label', 'Mark ' + task.title + ' complete');
-    checkbox.addEventListener('change', () => {
-        task.done = checkbox.checked;
-        saveStorage('tasks', tasks);
-        refreshTasks();
-    });
-    return checkbox;
-}
-
-function makeAction(label, className, onClick) {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.className = className;
-    button.type = 'button';
-    button.addEventListener('click', onClick);
-    return button;
-}
-
-function refreshTasks() {
-    if (activePage === 'dashboard') renderDashboard();
-    else if (activePage === 'tasks') renderTasks();
-}
-
-function renderTasks() {
-    const status = byId('status-filter').value;
-    const search = byId('task-search').value.toLowerCase();
-    const matches = tasks.filter((task) => {
-        const correctStatus = status === 'all' ||
-            (status === 'pending' && !task.done) ||
-            (status === 'completed' && task.done);
-        return correctStatus && (task.title + ' ' + task.category).toLowerCase().includes(search);
-    }).sort((a, b) => Number(a.done) - Number(b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
-
-    const list = byId('task-list');
-    list.replaceChildren();
-    if (!matches.length) showEmpty(list, 6, 'No tasks found.');
-    matches.forEach((task) => {
-        const row = document.createElement('tr');
-        if (task.done) row.className = 'done';
-        row.insertCell().appendChild(makeCheckbox(task));
-        addCell(row, task.title, 'task-title');
-        addCell(row, task.category);
-        addCell(row, displayDate(task.due));
-        addCell(row, task.priority, 'priority-' + task.priority.toLowerCase());
-        const actions = row.insertCell();
-        actions.className = 'actions';
-        actions.appendChild(makeAction('Edit', 'secondary', () => openTask(task.id)));
-        actions.appendChild(makeAction('Delete', 'secondary remove', () => openDelete(task.id)));
-        list.appendChild(row);
-    });
-}
-
-byId('status-filter').addEventListener('change', renderTasks);
-byId('task-search').addEventListener('input', renderTasks);
-byId('new-task').addEventListener('click', () => openTask());
-
-function openTask(id = null) {
-    editingId = id;
-    const task = tasks.find((item) => item.id === id);
-    byId('task-dialog-title').textContent = task ? 'Edit Task' : 'Add Task';
-    byId('task-name').value = task?.title || '';
-    byId('task-category').value = task?.category || 'Assignment';
-    byId('task-due').value = task?.due ?? dateString();
-    byId('task-priority').value = task?.priority || 'Medium';
-    byId('task-dialog').showModal();
-}
-
-byId('cancel-task').addEventListener('click', () => byId('task-dialog').close());
-byId('task-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.target));
-    data.title = data.title.trim();
-    if (!data.title) {
-        byId('task-name').focus();
-        return;
-    }
-    data.category = data.category.trim() || 'General';
-    if (editingId) {
-        tasks = tasks.map((task) => task.id === editingId ? { ...task, ...data } : task);
-    } else {
-        tasks.push({ ...data, id: 't' + Date.now() + Math.random().toString(36).slice(2), done: false });
-    }
-    saveStorage('tasks', tasks);
-    byId('task-dialog').close();
-    refreshTasks();
-});
-
-function openDelete(id) {
-    deletingId = id;
-    const task = tasks.find((item) => item.id === id);
-    if (!task) return;
-    byId('delete-message').textContent = 'Remove "' + task.title + '" from your list?';
-    byId('delete-dialog').showModal();
-}
-
-byId('cancel-delete').addEventListener('click', () => byId('delete-dialog').close());
-byId('confirm-delete').addEventListener('click', () => {
-    tasks = tasks.filter((task) => task.id !== deletingId);
-    saveStorage('tasks', tasks);
-    byId('delete-dialog').close();
-    refreshTasks();
-});
-
-// Profile
-function renderProfile() {
-    byId('profile-name').textContent = profile.name;
-    byId('profile-course').textContent = [profile.course, profile.year].filter(Boolean).join(' | ');
-    byId('initials').textContent = profile.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('') || 'S';
-    for (const field of ['name', 'email', 'course', 'year', 'bio']) {
-        byId(field).value = profile[field] || '';
-    }
-    byId('profile-status').textContent = '';
-}
-
-byId('profile-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.target));
-    data.name = data.name.trim();
-    if (!data.name) {
-        byId('name').focus();
-        return;
-    }
-    profile = data;
-    saveStorage('profile', profile);
-    renderProfile();
-    byId('profile-status').textContent = 'Changes saved.';
-});
-
-// Restore the demo session after a page refresh.
-if (signedIn) signIn();
-else showLogin();
+function enter(){signed=true;sessionStorage.setItem('studydesk-signed','yes');page='Dashboard';render()}
+function logout(){signed=false;sessionStorage.removeItem('studydesk-signed');login()}
+function heading(title,description,action=''){return '<div class="page-heading"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+action+'</div>'}
+const addButton=()=>'<button class="btn" data-new-task>'+icon('plus')+'New task</button>';
+function row(t,actions=false){return '<div class="taskrow '+(t.done?'completed':'')+'"><button type="button" class="check '+(t.done?'done':'')+'" data-toggle="'+esc(t.id)+'" aria-label="'+(t.done?'Mark incomplete: ':'Complete: ')+esc(t.title)+'" aria-pressed="'+t.done+'">'+(t.done?icon('check'):'')+'</button><div class="task-body"><div class="task-title">'+esc(t.title)+'</div><div class="task-meta"><span>'+esc(t.category||'General')+'</span><span>•</span><span>'+esc(prettyDate(t.due))+'</span></div></div><span class="tag '+esc(t.priority.toLowerCase())+'">'+esc(t.priority)+'</span>'+(actions?'<div class="task-actions"><button class="icon-btn" data-edit="'+esc(t.id)+'" aria-label="Edit task">'+icon('edit')+'</button><button class="icon-btn danger" data-remove="'+esc(t.id)+'" aria-label="Delete task">'+icon('trash')+'</button></div>':'')+'</div>'}
+const empty=(title,desc)=>'<div class="empty">'+icon('tasks')+'<strong>'+title+'</strong>'+desc+'</div>';
+function dashboard(){const total=tasks.length,done=tasks.filter(t=>t.done).length,remaining=total-done,percent=total?Math.round(done/total*100):0,upcoming=tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,4);
+return heading('Hello, '+esc(profile.name.trim().split(/\s+/)[0]||'Student')+'!','Here’s what’s happening with your studies today.',addButton())+
+'<section class="hero"><div><h2>Ready for a productive day?</h2><p>Keep your assignments organized and take your next step. Every small effort counts.</p><button class="btn" data-nav="My tasks">View my tasks</button></div><div class="hero-art" aria-hidden="true"><span class="spark">'+icon('spark')+'</span><div class="paper"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div><div class="checktile">'+icon('check')+'</div></div></section>'+
+'<section class="stats" aria-label="Task statistics">'+[['Total tasks','tasks',total,'All your tasks'],['Pending','clock',remaining,'To be completed'],['Completed','circlecheck',done,'Finished tasks']].map(([label,i,val,desc])=>'<div class="stat"><div class="stat-head"><span class="stat-icon">'+icon(i)+'</span>'+label+'</div><strong>'+val+'</strong><span class="small muted">'+desc+'</span></div>').join('')+'</section><div class="dashboard-grid"><section class="panel"><div class="panel-head"><h2>Upcoming tasks</h2><button class="btn-text small" data-nav="My tasks">View all</button></div>'+(upcoming.length?upcoming.map(t=>row(t)).join(''):empty('All caught up!','Add a new task to get started.'))+'</section><section class="panel"><div class="panel-head"><h2>Your progress</h2></div><div class="progress-body"><div class="ring" style="background:conic-gradient(var(--accent) '+percent+'%,#edf0f8 '+percent+'%)" role="img" aria-label="'+percent+'% of tasks completed"><div class="ring-center"><strong>'+percent+'%</strong><span>Completed</span></div></div><p>'+done+' of '+total+' tasks finished.<br>'+(total&&percent===100?'Great work!':'Keep up the good work!')+'</p></div><div class="legend"><span><i class="dot"></i>Completed</span><span><i class="dot gray"></i>Pending</span></div></section></div>'}
+function taskPage(){return heading('My tasks','Organize your assignments and keep track of your deadlines.',addButton())+'<section class="panel"><div class="toolbar"><div class="filterbar" aria-label="Filter tasks">'+['All','Pending','Completed'].map(x=>'<button data-filter="'+x+'" class="'+(filter===x?'active':'')+'" aria-pressed="'+(filter===x)+'">'+x+'</button>').join('')+'</div><label class="search">'+icon('search')+'<input id="search-tasks" aria-label="Search tasks" placeholder="Search tasks..." value="'+esc(query)+'"></label></div><div class="table-labels">Task name</div><div class="task-list" id="task-list"></div></section>'}
+function drawTasks(){const results=tasks.filter(t=>(filter==='All'||(filter==='Completed'?t.done:!t.done))&&(t.title+' '+t.category).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(a.done)-Number(b.done)||(a.due||'9999').localeCompare(b.due||'9999'));const list=document.querySelector('#task-list');if(list)list.innerHTML=results.length?results.map(t=>row(t,true)).join(''):empty('No tasks found',query?'Try a different search.':'Add a task or choose another filter.')}
+function profilePage(){return heading('My profile','Manage your personal information and student details.')+'<div class="profile-grid"><section class="panel profile-card">'+avatar()+'<h2>'+esc(profile.name)+'</h2><p class="muted small">'+esc(profile.email)+'</p><span class="profile-chip">Student account</span><div class="profile-detail">'+esc(profile.course||'No course specified')+'<br>'+esc(profile.year||'Year not set')+'</div></section><section class="panel"><div class="panel-head"><h2>Personal information</h2></div><form id="profile-form"><div class="form-grid"><div class="field"><label class="label" for="p-name">Full name</label><input id="p-name" name="name" class="control" value="'+esc(profile.name)+'" required maxlength="80"></div><div class="field"><label class="label" for="p-email">Email address</label><input id="p-email" name="email" type="email" class="control" value="'+esc(profile.email)+'" required></div><div class="field"><label class="label" for="p-course">Course</label><input id="p-course" name="course" class="control" value="'+esc(profile.course)+'" maxlength="80"></div><div class="field"><label class="label" for="p-year">Academic year</label><select id="p-year" name="year" class="control">'+['','1st year','2nd year','3rd year','4th year','Postgraduate','Other'].map(x=>'<option value="'+x+'" '+(profile.year===x?'selected':'')+'>'+(x||'Select a year')+'</option>').join('')+'</select></div><div class="field span"><label class="label" for="p-bio">About me</label><textarea id="p-bio" name="bio" class="control" maxlength="500" placeholder="Tell us about yourself...">'+esc(profile.bio)+'</textarea></div></div><div class="form-buttons"><button type="button" class="btn btn-outline" data-nav="Dashboard">Cancel</button><button type="submit" class="btn">Save changes</button></div></form></section></div>'}
+function render(){if(!signed){login();return}root.innerHTML='<div class="app"><aside class="sidebar">'+brand()+'<div class="nav-label">Workspace</div><nav class="nav" aria-label="Main navigation">'+navItem('Dashboard','dashboard')+navItem('My tasks','tasks')+navItem('My profile','user')+'</nav><div class="side-bottom"><div class="identity">'+avatar()+'<div class="identity-info"><strong>'+esc(profile.name)+'</strong><span>Student</span></div></div><nav class="nav"><button data-logout>'+icon('logout')+'Sign out</button></nav></div></aside><main class="main"><header class="topbar"><strong>'+page+'</strong><div class="topbar-right"><span class="date">'+icon('calendar')+esc(new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))+'</span><button class="avatar" data-nav="My profile" aria-label="Open my profile">'+initials()+'</button></div></header><div class="content">'+(page==='Dashboard'?dashboard():page==='My tasks'?taskPage():profilePage())+'</div></main><nav class="mobile-nav" aria-label="Mobile navigation">'+navItem('Dashboard','dashboard')+navItem('My tasks','tasks')+navItem('My profile','user')+'<button data-logout>'+icon('logout')+'Sign out</button></nav></div>';if(page==='My tasks'){drawTasks();document.querySelector('#search-tasks').oninput=e=>{query=e.target.value;drawTasks()}}if(page==='My profile'){document.querySelector('#profile-form').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));if(!data.name.trim()){document.querySelector('#p-name').focus();return}profile={...data,name:data.name.trim()};storage.write('profile',profile);render();notify('Profile updated')}}}
+function openTask(id){const t=tasks.find(x=>x.id===id)||{title:'',category:'Assignment',due:day(),priority:'Medium',done:false};modal.innerHTML='<div class="modal-content"><div class="modal-head"><h2>'+(id?'Edit task':'New task')+'</h2><button class="icon-btn" data-close aria-label="Close dialog">'+icon('close')+'</button></div><form id="task-form"><div class="field"><label class="label" for="task-title">Task name</label><input id="task-title" name="title" class="control" placeholder="e.g. Complete math assignment" value="'+esc(t.title)+'" required maxlength="120" autofocus></div><div class="field"><label class="label" for="task-category">Category</label><input id="task-category" name="category" class="control" value="'+esc(t.category)+'" maxlength="60" placeholder="Assignment"></div><div class="form-grid"><div class="field"><label class="label" for="task-date">Due date</label><input id="task-date" name="due" type="date" class="control" value="'+esc(t.due)+'"></div><div class="field"><label class="label" for="task-priority">Priority</label><select id="task-priority" name="priority" class="control">'+['Low','Medium','High'].map(x=>'<option '+(x===t.priority?'selected':'')+'>'+x+'</option>').join('')+'</select></div></div><div class="form-buttons"><button type="button" class="btn btn-outline" data-close>Cancel</button><button type="submit" class="btn">'+(id?'Save task':'Add task')+'</button></div></form></div>';modal.showModal();modal.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>modal.close());modal.querySelector('form').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.title=d.title.trim();if(!d.title){modal.querySelector('#task-title').focus();return}d.category=d.category.trim()||'General';if(id)tasks=tasks.map(x=>x.id===id?{...x,...d}:x);else tasks.push({...d,id:crypto.randomUUID(),done:false});saveTasks();modal.close();render();notify(id?'Task updated':'Task added')}}
+function removeTask(id){const t=tasks.find(x=>x.id===id);if(!t)return;deletion.innerHTML='<div class="modal-content"><div class="modal-head"><h2>Delete task?</h2><button class="icon-btn" data-close aria-label="Close dialog">'+icon('close')+'</button></div><p class="confirm-copy">“'+esc(t.title)+'” will be removed from your task list.</p><div class="form-buttons"><button class="btn btn-outline" data-close>Cancel</button><button class="btn btn-danger" id="remove-confirm">Delete task</button></div></div>';deletion.showModal();deletion.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>deletion.close());deletion.querySelector('#remove-confirm').onclick=()=>{tasks=tasks.filter(x=>x.id!==id);saveTasks();deletion.close();render();notify('Task deleted')}}
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!signed)return;if(b.hasAttribute('data-logout')){logout();return}if(b.dataset.nav){page=b.dataset.nav;filter='All';query='';render();window.scrollTo(0,0);return}if(b.hasAttribute('data-new-task')){openTask();return}if(b.dataset.filter){filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x.dataset.filter===filter);x.setAttribute('aria-pressed',x.dataset.filter===filter)});drawTasks();return}if(b.dataset.toggle){tasks=tasks.map(t=>t.id===b.dataset.toggle?{...t,done:!t.done}:t);saveTasks();render();return}if(b.dataset.edit){openTask(b.dataset.edit);return}if(b.dataset.remove){removeTask(b.dataset.remove)}});
+render();
